@@ -1,14 +1,26 @@
 <?php
 
-if (!function_exists('is_order_received_page'))
-{
+if (!function_exists('has_block')) {
+    /**
+     * Check if the current page has block
+     *
+     * @since WooCommerce 5.0
+     * @return bool
+     */
+    function has_block($blockName)
+    {
+        return false;
+    }
+}
+
+if (!function_exists('is_order_received_page')) {
     /**
      * Check if the current page is the order received page
      *
      * @since WooCommerce 2.3.3
      * @return bool
      */
-    function is_order_received_page ()
+    function is_order_received_page()
     {
         global $wp;
 
@@ -16,15 +28,17 @@ if (!function_exists('is_order_received_page'))
     }
 }
 
-if (!function_exists('untrailingslashit'))
-{
+if (!function_exists('untrailingslashit')) {
     /**
-     * @since WooCommerce 2.2.0
-     * @param string $string
+     * @param string|null $string
      * @return string
+     * @since WooCommerce 2.2.0
      */
-    function untrailingslashit ($string)
+    function untrailingslashit(?string $string): string
     {
+        if ($string === null) {
+            return '';
+        }
         return rtrim($string, '/');
     }
 }
@@ -32,41 +46,6 @@ if (!function_exists('untrailingslashit'))
 function mollieWooCommerceSession()
 {
     return WC()->session;
-}
-
-/**
- * Get order ID in the correct way depending on WooCommerce version
- *
- * @param WC_Order $order
- * @return int
- */
-function mollieWooCommerceOrderId(WC_Order $order)
-{
-    return version_compare(mollieWooCommerceWcVersion(), '3.0', '<')
-        ? $order->id
-        : $order->get_id();
-}
-/**
- * Get order key in the correct way depending on WooCommerce version
- *
- * @param WC_Order $order
- * @return string
- */
-function mollieWooCommerceOrderKey(WC_Order $order)
-{
-    return version_compare(mollieWooCommerceWcVersion(), '3.0', '<')
-        ? $order->order_key
-        : $order->get_order_key();
-}
-
-/**
- * Retrieve the version of WooCommerce currently active.
- *
- * @return string The version number.
- */
-function mollieWooCommerceWcVersion()
-{
-    return (string) WC_VERSION;
 }
 
 /**
@@ -78,6 +57,6 @@ function mollieWooCommerceWcVersion()
 function mollieWooCommerceStringToBoolOption($string)
 {
     return is_bool($string) ? $string : ('yes' === strtolower(
-            $string
-        ) || 1 === $string || 'true' === strtolower($string) || '1' === $string);
+        $string
+    ) || 1 === $string || 'true' === strtolower($string) || '1' === $string);
 }

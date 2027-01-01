@@ -1,10 +1,12 @@
-<?php # -*- coding: utf-8 -*-
+<?php
+
+declare(strict_types=1);
 
 namespace Mollie\WooCommerceTests;
 
 use Faker\Generator;
 use Faker;
-use Mockery;
+use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit_Framework_MockObject_MockBuilder;
 use PHPUnit_Framework_MockObject_MockObject;
 use WP_Error;
@@ -21,6 +23,8 @@ use Xpmock\TestCaseTrait;
 class TestCase extends PhpUnitTestCase
 {
     use TestCaseTrait;
+    use MockeryPHPUnitIntegration;
+
     /**
      * @var Generator
      */
@@ -30,13 +34,16 @@ class TestCase extends PhpUnitTestCase
      * Sets up the fixture, for example, open a network connection.
      * This method is called before a test is executed.
      */
-    protected function setUp()
+    protected function setUp(): void
     {
+
         parent::setUp();
         setUp();
         $this->setupFaker();
 
         when('__')->returnArg(1);
+        when('sanitize_text_field')->returnArg();
+        when('wp_unslash')->returnArg();
     }
 
     /**
@@ -55,10 +62,9 @@ class TestCase extends PhpUnitTestCase
      * Tears down the fixture, for example, close a network connection.
      * This method is called after a test is executed.
      */
-    protected function tearDown()
+    protected function tearDown(): void
     {
         parent::tearDown();
-        Mockery::close();
         tearDown();
     }
 

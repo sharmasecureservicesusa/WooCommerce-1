@@ -1,7 +1,7 @@
 <?php
 
-use Mollie\Api\Exceptions\ApiException;
-use Mollie\Api\Resources\CurrentProfile;
+use Mollie\WooCommerce\Components\ComponentsStyles;
+use Mollie\WooCommerce\Settings\SettingsComponents;
 
 /**
  * Check if the current page context is for checkout
@@ -10,93 +10,29 @@ use Mollie\Api\Resources\CurrentProfile;
  */
 function mollieWooCommerceIsCheckoutContext()
 {
+    global $wp_query;
+    if (!isset($wp_query)) {
+        return false;
+    }
     return is_checkout() || is_checkout_pay_page();
 }
 
 /**
- * Mollie_WC_Components_Styles Factory
+ * ComponentsStyles Factory
  *
  * @return array
  */
 function mollieWooCommerceComponentsStylesForAvailableGateways()
 {
-    $mollieComponentsStyles = new Mollie_WC_Components_Styles(
-        new Mollie_WC_Settings_Components(),
+    $pluginPath = untrailingslashit(M4W_PLUGIN_DIR) . '/';
+
+    $mollieComponentsStyles = new ComponentsStyles(
+        new SettingsComponents($pluginPath),
         WC()->payment_gateways()
     );
 
     return $mollieComponentsStyles->forAvailableGateways();
 }
-
-/**
- * Is Mollie Test Mode enabled?
- *
- * @return bool
- */
-function mollieWooCommerceIsTestModeEnabled()
-{
-    $settingsHelper = Mollie_WC_Plugin::getSettingsHelper();
-    $isTestModeEnabled = $settingsHelper->isTestModeEnabled();
-
-    return $isTestModeEnabled;
-}
-
-/**
- * If we are calling this the api key has been updated, we need a new api object
- * to retrieve a new profile id
- *
- * @return CurrentProfile
- * @throws ApiException
- */
-function mollieWooCommerceMerchantProfile()
-{
-    $isTestMode = mollieWooCommerceIsTestModeEnabled();
-
-    $apiHelper = new Mollie_WC_Helper_Api(
-        Mollie_WC_Plugin::getSettingsHelper()
-    );
-
-    return $apiHelper->getApiClient(
-        $isTestMode,
-        true
-    )->profiles->getCurrent();
-}
-
-/**
- * Retrieve the merchant profile ID
- *
- * @return int|string
- * @throws ApiException
- */
-function mollieWooCommerceMerchantProfileId()
-{
-    static $merchantProfileId = null;
-    $merchantProfileIdOptionKey = Mollie_WC_Plugin::PLUGIN_ID . '_profile_merchant_id';
-
-    if ($merchantProfileId === null) {
-        $merchantProfileId = get_option($merchantProfileIdOptionKey, '');
-
-        /*
-         * Try to retrieve the merchant profile ID from an Api Request if not stored already,
-         * then store it into the database
-         */
-        if (!$merchantProfileId) {
-            try {
-                $merchantProfile = mollieWooCommerceMerchantProfile();
-                $merchantProfileId = isset($merchantProfile->id) ? $merchantProfile->id : '';
-            } catch (ApiException $exception) {
-                $merchantProfileId = '';
-            }
-
-            if ($merchantProfileId) {
-                update_option($merchantProfileIdOptionKey, $merchantProfileId);
-            }
-        }
-    }
-
-    return $merchantProfileId;
-}
-
 /**
  * Retrieve the cardToken value for Mollie Components
  *
@@ -104,52 +40,8 @@ function mollieWooCommerceMerchantProfileId()
  */
 function mollieWooCommerceCardToken()
 {
-    return $cardToken = filter_input(INPUT_POST, 'cardToken', FILTER_SANITIZE_STRING) ?: '';
-}
-
-/**
- * Retrieve the available Payment Methods Data
- *
- * @return array|bool|mixed|\Mollie\Api\Resources\BaseCollection|\Mollie\Api\Resources\MethodCollection
- */
-function mollieWooCommerceAvailablePaymentMethods()
-{
-    $testMode = mollieWooCommerceIsTestModeEnabled();
-    $dataHelper = Mollie_WC_Plugin::getDataHelper();
-    $methods = $dataHelper->getApiPaymentMethods($testMode, $use_cache = true);
-
-    return $methods;
-}
-
-/**
- * Isolates static debug calls.
- *
- * @param  string $message
- * @param bool  $set_debug_header Set X-Mollie-Debug header (default false)
- */
-function mollieWooCommerceDebug($message, $set_debug_header = false)
-{
-    Mollie_WC_Plugin::debug($message, $set_debug_header);
-}
-
-/**
- * Isolates static addNotice calls.
- *
- * @param  string $message
- * @param string $type    One of notice, error or success (default notice)
- */
-function mollieWooCommerceNotice($message, $type = 'notice')
-{
-    Mollie_WC_Plugin::addNotice($message, $type);
-}
-/**
- * Isolates static getDataHelper calls.
- *
- * @return Mollie_WC_Helper_Data
- */
-function mollieWooCommerceGetDataHelper()
-{
-    return Mollie_WC_Plugin::getDataHelper();
+    //phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+    return wc_clean(wp_unslash($_POST["cardtoken"] ?? $_POST["cardToken"] ?? ''));
 }
 
 /**
@@ -172,15 +64,62 @@ function mollieWooCommerceIsGatewayEnabled($gatewaySettingsName, $settingToCheck
 /**
  * Check if the Apple Pay gateway is enabled and then if the button is enabled too.
  *
+ * @param $page
+ *
  * @return bool
  */
-function mollieWooCommerceisApplePayDirectEnabled()
+function mollieWooCommerceisApplePayDirectEnabled($page)
 {
-    $applePayGatewayEnabled = mollieWooCommerceIsGatewayEnabled('mollie_wc_gateway_applepay_settings', 'enabled');
-    if (!$applePayGatewayEnabled) {
+    $pageToCheck = 'mollie_apple_pay_button_enabled_' . $page;
+    return mollieWooCommerceIsGatewayEnabled('mollie_wc_gateway_applepay_settings', $pageToCheck);
+}
+/**
+ * Check if the PayPal gateway is enabled and then if the button is enabled too.
+ *
+ * @param $page string setting to check between cart or product
+ *
+ * @return bool
+ */
+function mollieWooCommerceIsPayPalButtonEnabled($page)
+{
+    $payPalGatewayEnabled = mollieWooCommerceIsGatewayEnabled('mollie_wc_gateway_paypal_settings', 'enabled');
+
+    if (!$payPalGatewayEnabled) {
         return false;
     }
-    return mollieWooCommerceIsGatewayEnabled('mollie_wc_gateway_applepay_settings', 'mollie_apple_pay_button_enabled');
+    $settingToCheck = 'mollie_paypal_button_enabled_' . $page;
+    return mollieWooCommerceIsGatewayEnabled('mollie_wc_gateway_paypal_settings', $settingToCheck);
+}
+
+/**
+ * Check if the product needs shipping
+ *
+ * @param $product
+ *
+ * @return bool
+ */
+function mollieWooCommerceCheckIfNeedShipping($product)
+{
+    if (
+        !wc_shipping_enabled()
+        || 0 === wc_get_shipping_method_count(
+            true
+        )
+    ) {
+        return false;
+    }
+    //variations might be virtual
+    if ($product->is_type('variable')) {
+        $variations = $product->get_available_variations();
+        foreach ($variations as $variation) {
+            if ($variation["is_virtual"]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    return $product->needs_shipping();
 }
 
 function checkIndexExistOrDefault($array, $key, $default)
@@ -196,18 +135,53 @@ function checkIndexExistOrDefault($array, $key, $default)
 function mollieWooCommerceIsDropdownEnabled($gatewaySettingsName)
 {
     $gatewaySettings = get_option($gatewaySettingsName);
-    $optionValue = checkIndexExistOrDefault($gatewaySettings, 'issuers_dropdown_shown', false);
-    return $optionValue == 'yes';
+    $optionValue = checkIndexExistOrDefault($gatewaySettings, 'issuers_dropdown_shown', 'yes');
+    return $optionValue === 'yes';
 }
 
 /**
- * Check if the Voucher gateway is enabled.
+ * Check if is a Mollie gateway
+ * @param $gateway string
+ *
+ * @return bool
+*/
+function mollieWooCommerceIsMollieGateway($gateway)
+{
+    $id = is_string($gateway) ? $gateway : (is_object($gateway) ? $gateway->id : '');
+    return strpos($id, 'mollie_wc_gateway_') === 0;
+}
+
+/**
+ * Format the value that is sent to Mollie's API
+ * with the required number of decimals
+ * depending on the currency used
+ *
+ * @param $value
+ * @param $currency
+ * @return string
+ */
+function mollieWooCommerceFormatCurrencyValue($value, $currency)
+{
+    $currenciesWithNoDecimals = ["JPY", "ISK"];
+    if (in_array($currency, $currenciesWithNoDecimals)) {
+        return number_format($value, 0, '.', '');
+    }
+
+    return number_format($value, 2, '.', '');
+}
+
+/**
+ * Whether the Express Component owns the surface, so the legacy express buttons step aside.
+ *
+ * @param string $surface checkout, cart or product
  *
  * @return bool
  */
-function mollieWooCommerceIsVoucherEnabled(){
-    $voucherSettings = get_option('mollie_wc_gateway_mealvoucher_settings');
-    return $voucherSettings? ($voucherSettings['enabled'] == 'yes'): false;
+function mollieWooCommerceExpressOwnsSurface(string $surface): bool
+{
+    try {
+        return apply_filters('mollie_wc_express_owns_surface', false, $surface) === true;
+    } catch (\Throwable $throwable) {
+        return false;
+    }
 }
-
-

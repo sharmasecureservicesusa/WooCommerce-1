@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-versions: ['5.6', '7.0', '7.1', '7.2', '7.3', '7.4']
+        php-versions: ['8.0', '8.1', '8.2', '8.3']
 
     name: PHP ${{ matrix.php-versions }}
     steps:
@@ -18,19 +18,28 @@ jobs:
         with:
           php-version: ${{ matrix.php-versions }}
           coverage: none
-          tools: composer:v1
+          tools: composer:v2
 
       - name: Validate composer.json and composer.lock
         run: composer validate
 
       - name: install dependencies
-        run: composer install --no-interaction --optimize-autoloader
+        run: composer update --prefer-dist --no-progress
 
       - name: dump autoload
-        run: composer dump-autoload
+        run: composer dump-autoload --dev --optimize --strict-psr
 
       - name: check syntax
         run: find src -name '*.php' | xargs -n 1 -P4 php -l
 
       - name: Run PHPUnit
         run: ./vendor/bin/phpunit
+
+      - name: Run fitness scoreboard
+        run: composer fitness
+
+      - name: Run PHPStan
+        run: ./vendor/bin/phpstan analyze --error-format=github
+
+      - name: Run PhpCS
+        run: ./vendor/bin/phpcs --standard=phpcs.transition.xml.dist -n --parallel=2 --runtime-set ignore_warnings_on_exit 1
